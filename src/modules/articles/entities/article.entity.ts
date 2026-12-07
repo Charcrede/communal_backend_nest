@@ -1,3 +1,4 @@
+import type { ArticleStatus } from "../dto/create-article.dto";
   import { Entity, Column, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
   import { BaseEntity } from '@/common/entities/base.entity';
   import { Rubric } from '@/modules/rubrics/entities/rubric.entity';
@@ -12,8 +13,14 @@
     @Column('text')
     content: string;
 
-    @Column('uuid')
-    rubric_id: string;
+    @Column('uuid', { nullable: true })
+    rubric_id: string | null;
+
+    @Column({ type: 'varchar', length: 12, default: 'published' })
+    status: ArticleStatus;
+
+    @Column({ type: 'datetime', nullable: true })
+    publish_at: Date | null;
 
     @Column({ length: 2000 })
     head: string;

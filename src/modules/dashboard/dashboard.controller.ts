@@ -9,6 +9,11 @@ import { DashboardService } from './dashboard.service';
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
+  @Get('rubrics')
+  getRubricAnalytics() {
+    return this.dashboardService.getRubricAnalytics();
+  }
+
   // 🟩 Super admin — vue globale
   @UseGuards(SuperAdminGuard)
   @Get('super')

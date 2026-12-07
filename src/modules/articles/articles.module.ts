@@ -1,3 +1,5 @@
+import { HomeSelection } from "./entities/home-selection.entity";
+import { RubricViews } from './entities/rubric-views.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ArticlesService } from './articles.service';
@@ -9,7 +11,7 @@ import { Media } from '../media/entities/media.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Article]),
+    TypeOrmModule.forFeature([Article, RubricViews, HomeSelection]),
     TypeOrmModule.forFeature([Media]),
     RubricsModule,
     MediaModule,

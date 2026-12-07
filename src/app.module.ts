@@ -1,3 +1,4 @@
+import { AdvertisingModule } from "./modules/advertising/advertising.module";
 import { Module, OnApplicationBootstrap, Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -40,6 +41,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     // === seeders ===
     SeedersModule,
     DashboardModule,
+    AdvertisingModule,
   ],
   providers: [Logger], // ✅ on laisse juste Logger ici
 })

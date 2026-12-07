@@ -1,3 +1,6 @@
+import { publicArticleSql } from '../articles/publication';
+import { RubricViews } from '../articles/entities/rubric-views.entity';
+import { editorialPeriods } from '@/common/utils/editorial-calendar';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -20,7 +23,56 @@ export class DashboardService {
     private readonly mediaRepository: Repository<Media>,
     @InjectRepository(Admin)
     private readonly adminRepository: Repository<Admin>,
+    @InjectRepository(RubricViews)
+    private readonly viewsRepository: Repository<RubricViews>,
   ) { }
+
+  async getRubricAnalytics() {
+    const periods = editorialPeriods();
+    const since = [periods.week, periods.month, periods.year].sort()[0];
+
+    const [articleCounts, viewCounts, dailyViews] = await Promise.all([
+      this.rubricRepository.createQueryBuilder('rubric')
+        .leftJoin('rubric.articles', 'article', publicArticleSql('article'), { publicationNow: new Date() })
+        .select('rubric.id', 'id')
+        .addSelect('rubric.name', 'name')
+        .addSelect('COUNT(article.id)', 'articles')
+        .groupBy('rubric.id')
+        .addGroupBy('rubric.name')
+        .getRawMany<{ id: string; name: string; articles: string | number }>(),
+      this.viewsRepository.createQueryBuilder('daily')
+        .select('daily.rubric_id', 'id')
+        .addSelect('SUM(CASE WHEN daily.view_day >= :week THEN daily.views ELSE 0 END)', 'week')
+        .addSelect('SUM(CASE WHEN daily.view_day >= :month THEN daily.views ELSE 0 END)', 'month')
+        .addSelect('SUM(CASE WHEN daily.view_day >= :year THEN daily.views ELSE 0 END)', 'year')
+        .where('daily.view_day BETWEEN :since AND :today', { since, ...periods })
+        .groupBy('daily.rubric_id')
+        .getRawMany<{ id: string; week: string | number; month: string | number; year: string | number }>(),
+      this.viewsRepository.find({
+        select: ['view_day', 'rubric_id', 'views'],
+        where: { view_day: Between(since, periods.today) },
+      }),
+    ]);
+
+    const viewsByRubric = new Map(viewCounts.map(row => [row.id, row]));
+    return {
+      periods,
+      timeline: dailyViews.map(row => ({ day: row.view_day, rubricId: row.rubric_id, views: row.views })),
+      rubrics: articleCounts.map(rubric => {
+        const views = viewsByRubric.get(rubric.id);
+        return {
+          id: rubric.id,
+          name: rubric.name,
+          articles: Number(rubric.articles),
+          views: {
+            week: Number(views?.week ?? 0),
+            month: Number(views?.month ?? 0),
+            year: Number(views?.year ?? 0),
+          },
+        };
+      }),
+    };
+  }
 
   // 🟩 Vue du super admin : statistiques globales + derniers ajouts
 

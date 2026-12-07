@@ -1,3 +1,4 @@
+import { publicArticleSql } from '../articles/publication';
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -24,35 +25,27 @@ export class RubricsService {
     }
   }
 
+  private publicRubrics() {
+    return this.rubricsRepository.createQueryBuilder('rubric')
+      .leftJoinAndSelect('rubric.articles', 'article', publicArticleSql('article'), { publicationNow: new Date() })
+      .leftJoin('article.creator', 'creator')
+      .addSelect(['creator.id', 'creator.name'])
+      .leftJoinAndSelect('article.media', 'media');
+  }
+
   async findAll(): Promise<Rubric[]> {
-    return this.rubricsRepository.find({
-      relations: ['articles', 'articles.creator', 'articles.media'],
-      order: { created_at: 'DESC' },
-    });
+    return this.publicRubrics().orderBy('rubric.created_at', 'DESC').getMany();
   }
 
   async findOne(id: string): Promise<Rubric> {
-    const rubric = await this.rubricsRepository.findOne({
-      where: { id },
-      relations: ['articles', 'articles.creator', 'articles.media'],
-    });
-    
-    if (!rubric) {
-      throw new NotFoundException('Rubric not found');
-    }
-    
+    const rubric = await this.publicRubrics().where('rubric.id = :id', { id }).getOne();
+    if (!rubric) throw new NotFoundException('Rubrique introuvable.');
     return rubric;
   }
+
   async findOneBySlug(slug: string): Promise<Rubric> {
-    const rubric = await this.rubricsRepository.findOne({
-      where: { slug },
-      relations: ['articles', 'articles.creator', 'articles.media'],
-    });
-    
-    if (!rubric) {
-      throw new NotFoundException('Rubric not found');
-    }
-    
+    const rubric = await this.publicRubrics().where('rubric.slug = :slug', { slug }).getOne();
+    if (!rubric) throw new NotFoundException('Rubrique introuvable.');
     return rubric;
   }
 

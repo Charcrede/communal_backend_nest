@@ -1,4 +1,7 @@
+import { Advertisement } from "./modules/advertising/advertisement.entity";
+import { HomeSelection } from "./modules/articles/entities/home-selection.entity";
 import "reflect-metadata";
+import { RubricViews } from "./modules/articles/entities/rubric-views.entity";
 import { DataSource } from "typeorm";
 import { Admin } from "./modules/admins/entities/admin.entity";
 import { User } from "./modules/users/entities/user.entity";
@@ -13,7 +16,7 @@ import { Rubric } from "./modules/rubrics/entities/rubric.entity";
 //     username: process.env.DATABASE_USERNAME,
 //     password: `${process.env.DATABASE_PASSWORD}`,
 //     database: process.env.DATABASE_NAME,
-//     entities: [Admin, User, Article, Media, Rubric],
+//     entities: [Admin, User, Article, Media, Rubric, RubricViews, HomeSelection, Advertisement],
 //     synchronize: false,
 //     logging: false,
 //     migrations: ["src/migrations/*.ts"],
@@ -25,7 +28,7 @@ export const AppDataSource = new DataSource({
     username: process.env.DATABASE_USERNAME,
     password: `${process.env.DATABASE_PASSWORD}`,
     database: process.env.DATABASE_NAME,
-    entities: [Admin, User, Article, Media, Rubric],
+    entities: [Admin, User, Article, Media, Rubric, RubricViews, HomeSelection, Advertisement],
     synchronize: false,
     logging: false,
     migrations: ["src/migrations/*.ts"],

@@ -1,7 +1,9 @@
+import { HomeSelectionDto } from "./dto/home-selection.dto";
 import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Patch,
   Param,
@@ -12,6 +14,9 @@ import {
   UseInterceptors,
   UploadedFiles,
   Logger,
+  HttpCode,
+  ParseIntPipe,
+  DefaultValuePipe,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ArticlesService } from './articles.service';
@@ -28,6 +33,18 @@ import { promises as fs } from 'fs';
 import { v2 as cloudinary } from 'cloudinary';
 import { Express } from 'express';
 
+const ArticleFiles = FilesInterceptor('files', 10, {
+      storage: diskStorage({
+        destination: './uploads',
+        filename: (req, file, callback) => {
+          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          const ext = extname(file.originalname);
+          callback(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
+        },
+      }),
+      limits: { fileSize: 10 * 1024 * 1024 },
+    });
+
 @Controller('articles')
 export class ArticlesController {
   private readonly logger = new Logger(ArticlesController.name);
@@ -39,34 +56,27 @@ export class ArticlesController {
 
   @Post()
   @UseGuards(JwtAuthGuard, AdminRoleGuard)
-  @UseInterceptors(
-    FilesInterceptor('files', 10, {
-      storage: diskStorage({
-        destination: './uploads',
-        filename: (req, file, callback) => {
-          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-          const ext = extname(file.originalname);
-          callback(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
-        },
-      }),
-      limits: { fileSize: 10 * 1024 * 1024 },
-    }),
-  )
+  @UseInterceptors(ArticleFiles)
   async create(
     @Body() createArticleDto: CreateArticleDto,
     @UploadedFiles() files: Express.Multer.File[],
     @Request() req,
   ) {
+    const article = await this.articlesService.create(createArticleDto, req.user.id);
+    await this.attachFiles(article.id, files, req.user.id);
+    return this.articlesService.findOne(article.id);
+  }
+
+  private async attachFiles(articleId: string, files: Express.Multer.File[] | undefined, adminId: string) {
     cloudinary.config({
       cloud_name: 'deh7gkg1l',
       api_key: '113828242843515',
       api_secret: 'M7RcCpvbJGzxOGmqoY_U7r79t3M' // Click 'View API Keys' above to copy your API secret
     });
-    // 1️⃣ Créer l'article
-    const article = await this.articlesService.create(createArticleDto, req.user.id);
+
 
     if (files && files.length > 0) {
-      for (const [i, file] of files.entries()) {
+      for (const file of files) {
         // 2️⃣ Créer l'entité Média avec URL locale
         const media = await this.mediaService.create({
           title: file.originalname,
@@ -78,8 +88,8 @@ export class ArticlesController {
           filename: file.filename,
           url: `/uploads/${file.filename}`, // URL locale pour le moment
           size: file.size,
-          article_id: article.id,
-        }, req.user.id);
+          article_id: articleId,
+        }, adminId);
 
         // 3️⃣ Upload sur Cloudinary avec le nom de fichier BDD
         try {
@@ -101,7 +111,6 @@ export class ArticlesController {
       }
     }
 
-    return this.articlesService.findOne(article.id);
   }
 
   @Get()
@@ -123,26 +132,67 @@ export class ArticlesController {
     return this.articlesService.findByRubric(rubric);
   }
 
+
+  @Get('editor/list')
+  @UseGuards(JwtAuthGuard, AdminRoleGuard)
+  findForEditor(@Query() query: ArticleQueryDto, @Request() req) {
+    return this.articlesService.findAll(query, req.user.id);
+  }
+
+  @Get('selection/home')
+  getHomeSelection() {
+    return this.articlesService.getHomeSelection();
+  }
+
+  @Put('selection/home')
+  @UseGuards(JwtAuthGuard, AdminRoleGuard)
+  saveHomeSelection(@Body() selection: HomeSelectionDto) {
+    return this.articlesService.saveHomeSelection(selection.article_ids);
+  }
+  @Get('index/sitemap')
+  sitemap(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number) {
+    return this.articlesService.getSitemapIndex(Math.max(1, page), false);
+  }
+
+  @Get('index/news')
+  news() {
+    return this.articlesService.getSitemapIndex(1, true);
+  }
+
+  @Get('resolve/title')
+  resolveTitle(@Query('title') title: string) {
+    return this.articlesService.findPublicByTitle(title);
+  }
+
+  @Post('id/:id/views')
+  @HttpCode(204)
+  async recordView(@Param('id') id: string) {
+    await this.articlesService.trackPublicView(id);
+  }
+
   @Get(':title')
   findByTitle(@Param('title') title: string) {
-    return this.articlesService.findByTitle(title);
+    return this.articlesService.readByTitle(title);
   }
 
   @Get('id/:id')
   findOne(@Param('id') id: string) {
-    return this.articlesService.findOne(id);
+    return this.articlesService.findOne(id, true);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, AdminRoleGuard)
-  update(
+  @UseInterceptors(ArticleFiles)
+  async update(
     @Param('id') id: string,
     @Body() updateArticleDto: UpdateArticleDto,
+    @UploadedFiles() files: Express.Multer.File[],
     @Request() req,
   ) {
-    return this.articlesService.update(id, updateArticleDto, req.user.id);
+    await this.articlesService.update(id, updateArticleDto, req.user.id);
+    await this.attachFiles(id, files, req.user.id);
+    return this.articlesService.findOne(id);
   }
-
   @Delete(':id')
   @UseGuards(JwtAuthGuard, AdminRoleGuard)
   remove(@Param('id') id: string, @Request() req) {

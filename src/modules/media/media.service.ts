@@ -1,6 +1,7 @@
+import { publicArticleSql } from '../articles/publication';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Like, Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { unlinkSync } from 'fs';
 import { join } from 'path';
 import { Media } from './entities/media.entity';
@@ -39,16 +40,15 @@ export class MediaService {
   }
 
   async search(query: string, page = 1, per_page = 10): Promise<PaginatedResult<Media>> {
-    const [medias, total] = await this.mediaRepository.findAndCount({
-      where: [
-        { title: Like(`%${query}%`) },
-        { description: Like(`%${query}%`) },
-      ],
-      relations: ['creator', 'rubric'],
-      order: { created_at: 'DESC' },
-      skip: (page - 1) * per_page,
-      take: per_page,
-    });
+    const builder = this.mediaRepository.createQueryBuilder('media')
+      .leftJoin('media.article', 'article')
+      .leftJoinAndSelect('media.rubric', 'rubric')
+      .leftJoin('media.creator', 'creator')
+      .addSelect(['creator.id', 'creator.name'])
+      .where(`(media.article_id IS NULL OR ${publicArticleSql('article')})`, { publicationNow: new Date() })
+      .andWhere('(media.title LIKE :pattern OR media.description LIKE :pattern)', { pattern: '%' + (query ?? '') + '%' })
+      .orderBy('media.created_at', 'DESC');
+    const [medias, total] = await builder.skip((page - 1) * per_page).take(per_page).getManyAndCount();
 
     return {
       data: medias,
