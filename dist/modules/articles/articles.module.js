@@ -7,6 +7,8 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ArticlesModule = void 0;
+const home_selection_entity_1 = require("./entities/home-selection.entity");
+const rubric_views_entity_1 = require("./entities/rubric-views.entity");
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const articles_service_1 = require("./articles.service");
@@ -21,7 +23,7 @@ exports.ArticlesModule = ArticlesModule;
 exports.ArticlesModule = ArticlesModule = __decorate([
     (0, common_1.Module)({
         imports: [
-            typeorm_1.TypeOrmModule.forFeature([article_entity_1.Article]),
+            typeorm_1.TypeOrmModule.forFeature([article_entity_1.Article, rubric_views_entity_1.RubricViews, home_selection_entity_1.HomeSelection]),
             typeorm_1.TypeOrmModule.forFeature([media_entity_1.Media]),
             rubrics_module_1.RubricsModule,
             media_module_1.MediaModule,

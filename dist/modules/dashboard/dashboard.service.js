@@ -13,6 +13,9 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DashboardService = void 0;
+const publication_1 = require("../articles/publication");
+const rubric_views_entity_1 = require("../articles/entities/rubric-views.entity");
+const editorial_calendar_1 = require("../../common/utils/editorial-calendar");
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
@@ -23,11 +26,56 @@ const admin_entity_1 = require("../admins/entities/admin.entity");
 const typeorm_3 = require("typeorm");
 const date_fns_1 = require("date-fns");
 let DashboardService = class DashboardService {
-    constructor(rubricRepository, articleRepository, mediaRepository, adminRepository) {
+    constructor(rubricRepository, articleRepository, mediaRepository, adminRepository, viewsRepository) {
         this.rubricRepository = rubricRepository;
         this.articleRepository = articleRepository;
         this.mediaRepository = mediaRepository;
         this.adminRepository = adminRepository;
+        this.viewsRepository = viewsRepository;
+    }
+    async getRubricAnalytics() {
+        const periods = (0, editorial_calendar_1.editorialPeriods)();
+        const since = [periods.week, periods.month, periods.year].sort()[0];
+        const [articleCounts, viewCounts, dailyViews] = await Promise.all([
+            this.rubricRepository.createQueryBuilder('rubric')
+                .leftJoin('rubric.articles', 'article', (0, publication_1.publicArticleSql)('article'), { publicationNow: new Date() })
+                .select('rubric.id', 'id')
+                .addSelect('rubric.name', 'name')
+                .addSelect('COUNT(article.id)', 'articles')
+                .groupBy('rubric.id')
+                .addGroupBy('rubric.name')
+                .getRawMany(),
+            this.viewsRepository.createQueryBuilder('daily')
+                .select('daily.rubric_id', 'id')
+                .addSelect('SUM(CASE WHEN daily.view_day >= :week THEN daily.views ELSE 0 END)', 'week')
+                .addSelect('SUM(CASE WHEN daily.view_day >= :month THEN daily.views ELSE 0 END)', 'month')
+                .addSelect('SUM(CASE WHEN daily.view_day >= :year THEN daily.views ELSE 0 END)', 'year')
+                .where('daily.view_day BETWEEN :since AND :today', { since, ...periods })
+                .groupBy('daily.rubric_id')
+                .getRawMany(),
+            this.viewsRepository.find({
+                select: ['view_day', 'rubric_id', 'views'],
+                where: { view_day: (0, typeorm_3.Between)(since, periods.today) },
+            }),
+        ]);
+        const viewsByRubric = new Map(viewCounts.map(row => [row.id, row]));
+        return {
+            periods,
+            timeline: dailyViews.map(row => ({ day: row.view_day, rubricId: row.rubric_id, views: row.views })),
+            rubrics: articleCounts.map(rubric => {
+                const views = viewsByRubric.get(rubric.id);
+                return {
+                    id: rubric.id,
+                    name: rubric.name,
+                    articles: Number(rubric.articles),
+                    views: {
+                        week: Number(views?.week ?? 0),
+                        month: Number(views?.month ?? 0),
+                        year: Number(views?.year ?? 0),
+                    },
+                };
+            }),
+        };
     }
     async getSuperDashboard() {
         const now = new Date();
@@ -286,7 +334,9 @@ exports.DashboardService = DashboardService = __decorate([
     __param(1, (0, typeorm_1.InjectRepository)(article_entity_1.Article)),
     __param(2, (0, typeorm_1.InjectRepository)(media_entity_1.Media)),
     __param(3, (0, typeorm_1.InjectRepository)(admin_entity_1.Admin)),
+    __param(4, (0, typeorm_1.InjectRepository)(rubric_views_entity_1.RubricViews)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository])

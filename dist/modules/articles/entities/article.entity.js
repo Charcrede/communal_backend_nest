@@ -27,9 +27,17 @@ __decorate([
     __metadata("design:type", String)
 ], Article.prototype, "content", void 0);
 __decorate([
-    (0, typeorm_1.Column)('uuid'),
+    (0, typeorm_1.Column)('uuid', { nullable: true }),
     __metadata("design:type", String)
 ], Article.prototype, "rubric_id", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'varchar', length: 12, default: 'published' }),
+    __metadata("design:type", String)
+], Article.prototype, "status", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true }),
+    __metadata("design:type", Date)
+], Article.prototype, "publish_at", void 0);
 __decorate([
     (0, typeorm_1.Column)({ length: 2000 }),
     __metadata("design:type", String)

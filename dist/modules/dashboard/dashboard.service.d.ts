@@ -1,3 +1,4 @@
+import { RubricViews } from '../articles/entities/rubric-views.entity';
 import { Repository } from 'typeorm';
 import { Rubric } from '../rubrics/entities/rubric.entity';
 import { Article } from '../articles/entities/article.entity';
@@ -8,7 +9,31 @@ export declare class DashboardService {
     private readonly articleRepository;
     private readonly mediaRepository;
     private readonly adminRepository;
-    constructor(rubricRepository: Repository<Rubric>, articleRepository: Repository<Article>, mediaRepository: Repository<Media>, adminRepository: Repository<Admin>);
+    private readonly viewsRepository;
+    constructor(rubricRepository: Repository<Rubric>, articleRepository: Repository<Article>, mediaRepository: Repository<Media>, adminRepository: Repository<Admin>, viewsRepository: Repository<RubricViews>);
+    getRubricAnalytics(): Promise<{
+        periods: {
+            today: string;
+            week: string;
+            month: string;
+            year: string;
+        };
+        timeline: {
+            day: string;
+            rubricId: string;
+            views: number;
+        }[];
+        rubrics: {
+            id: string;
+            name: string;
+            articles: number;
+            views: {
+                week: number;
+                month: number;
+                year: number;
+            };
+        }[];
+    }>;
     getSuperDashboard(): Promise<{
         overview: {
             counts: ({

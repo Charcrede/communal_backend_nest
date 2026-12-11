@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var RubricsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RubricsService = void 0;
+const publication_1 = require("../articles/publication");
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
@@ -34,30 +35,26 @@ let RubricsService = RubricsService_1 = class RubricsService {
             throw error;
         }
     }
+    publicRubrics() {
+        return this.rubricsRepository.createQueryBuilder('rubric')
+            .leftJoinAndSelect('rubric.articles', 'article', (0, publication_1.publicArticleSql)('article'), { publicationNow: new Date() })
+            .leftJoin('article.creator', 'creator')
+            .addSelect(['creator.id', 'creator.name'])
+            .leftJoinAndSelect('article.media', 'media');
+    }
     async findAll() {
-        return this.rubricsRepository.find({
-            relations: ['articles', 'articles.creator', 'articles.media'],
-            order: { created_at: 'DESC' },
-        });
+        return this.publicRubrics().orderBy('rubric.created_at', 'DESC').getMany();
     }
     async findOne(id) {
-        const rubric = await this.rubricsRepository.findOne({
-            where: { id },
-            relations: ['articles', 'articles.creator', 'articles.media'],
-        });
-        if (!rubric) {
-            throw new common_1.NotFoundException('Rubric not found');
-        }
+        const rubric = await this.publicRubrics().where('rubric.id = :id', { id }).getOne();
+        if (!rubric)
+            throw new common_1.NotFoundException('Rubrique introuvable.');
         return rubric;
     }
     async findOneBySlug(slug) {
-        const rubric = await this.rubricsRepository.findOne({
-            where: { slug },
-            relations: ['articles', 'articles.creator', 'articles.media'],
-        });
-        if (!rubric) {
-            throw new common_1.NotFoundException('Rubric not found');
-        }
+        const rubric = await this.publicRubrics().where('rubric.slug = :slug', { slug }).getOne();
+        if (!rubric)
+            throw new common_1.NotFoundException('Rubrique introuvable.');
         return rubric;
     }
     async update(id, updateRubricDto) {

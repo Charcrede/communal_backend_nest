@@ -7,6 +7,7 @@ export declare class RubricsService {
     private readonly logger;
     constructor(rubricsRepository: Repository<Rubric>);
     create(createRubricDto: CreateRubricDto): Promise<Rubric>;
+    private publicRubrics;
     findAll(): Promise<Rubric[]>;
     findOne(id: string): Promise<Rubric>;
     findOneBySlug(slug: string): Promise<Rubric>;

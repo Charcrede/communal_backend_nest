@@ -22,6 +22,9 @@ let DashboardController = class DashboardController {
     constructor(dashboardService) {
         this.dashboardService = dashboardService;
     }
+    getRubricAnalytics() {
+        return this.dashboardService.getRubricAnalytics();
+    }
     async getSuperDashboard() {
         return this.dashboardService.getSuperDashboard();
     }
@@ -30,6 +33,12 @@ let DashboardController = class DashboardController {
     }
 };
 exports.DashboardController = DashboardController;
+__decorate([
+    (0, common_1.Get)('rubrics'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], DashboardController.prototype, "getRubricAnalytics", null);
 __decorate([
     (0, common_1.UseGuards)(super_admin_guard_1.SuperAdminGuard),
     (0, common_1.Get)('super'),

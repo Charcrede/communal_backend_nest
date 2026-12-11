@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var AppModule_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
+const advertising_module_1 = require("./modules/advertising/advertising.module");
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const typeorm_1 = require("@nestjs/typeorm");
@@ -67,6 +68,7 @@ exports.AppModule = AppModule = AppModule_1 = __decorate([
             auth_module_1.AuthModule,
             seeder_module_1.SeedersModule,
             dashboard_module_1.DashboardModule,
+            advertising_module_1.AdvertisingModule,
         ],
         providers: [common_1.Logger],
     }),

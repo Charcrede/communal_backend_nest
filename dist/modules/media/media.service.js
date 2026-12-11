@@ -13,6 +13,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MediaService = void 0;
+const publication_1 = require("../articles/publication");
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
@@ -42,16 +43,15 @@ let MediaService = class MediaService {
         return this.mediaRepository.save(media);
     }
     async search(query, page = 1, per_page = 10) {
-        const [medias, total] = await this.mediaRepository.findAndCount({
-            where: [
-                { title: (0, typeorm_2.Like)(`%${query}%`) },
-                { description: (0, typeorm_2.Like)(`%${query}%`) },
-            ],
-            relations: ['creator', 'rubric'],
-            order: { created_at: 'DESC' },
-            skip: (page - 1) * per_page,
-            take: per_page,
-        });
+        const builder = this.mediaRepository.createQueryBuilder('media')
+            .leftJoin('media.article', 'article')
+            .leftJoinAndSelect('media.rubric', 'rubric')
+            .leftJoin('media.creator', 'creator')
+            .addSelect(['creator.id', 'creator.name'])
+            .where(`(media.article_id IS NULL OR ${(0, publication_1.publicArticleSql)('article')})`, { publicationNow: new Date() })
+            .andWhere('(media.title LIKE :pattern OR media.description LIKE :pattern)', { pattern: '%' + (query ?? '') + '%' })
+            .orderBy('media.created_at', 'DESC');
+        const [medias, total] = await builder.skip((page - 1) * per_page).take(per_page).getManyAndCount();
         return {
             data: medias,
             total,
