@@ -1,4 +1,7 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Body, Controller, FileTypeValidator, Get, NotFoundException, Param, ParseFilePipe, Post, Put, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import cloudinary from '../../config/cloudinary.config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ArrayNotEmpty, ArrayUnique, IsArray, IsBoolean, IsDateString, IsIn, IsNotEmpty, IsString, IsUrl, MaxLength } from 'class-validator';
 import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
@@ -39,6 +42,31 @@ class AdvertisementInput {
 @Controller('advertising')
 export class AdvertisingController {
   constructor(@InjectRepository(Advertisement) private readonly ads: Repository<Advertisement>) {}
+
+  @Post('image')
+  @UseGuards(JwtAuthGuard, AdminRoleGuard)
+  @UseInterceptors(FileInterceptor('file', {
+    storage: memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  }))
+  async uploadImage(@UploadedFile(new ParseFilePipe({
+    validators: [new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ })],
+  })) file: Express.Multer.File) {
+    const image_url = await new Promise<string>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream({
+        folder: 'communal-info/advertising',
+        resource_type: 'image',
+      }, (error, result) => {
+        if (error || !result?.secure_url) {
+          reject(new BadGatewayException('Impossible de téléverser cette image.'));
+          return;
+        }
+        resolve(result.secure_url);
+      });
+      stream.end(file.buffer);
+    });
+    return { image_url };
+  }
 
   @Get('active')
   active() {
